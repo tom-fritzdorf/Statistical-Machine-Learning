@@ -1,2 +1,6 @@
 # Ignore downloaded datasets
 docs/
+
+data/
+
+images/

@@ -147,12 +147,14 @@ def learn_MC(env, n_sims, gamma = 1, epsilon = 0.05,
     state_action_count = defaultdict(lambda: np.zeros(env.action_space.n,
                                                       dtype = int))
     avg_reward = 0.0
+
     # if we want to save the episode reward to a file,
     if episode_file:
         f = open(episode_file, "w+")
         f.write("episode,avg_reward\n")
     else:
         f = None
+
     for episode in range(1,n_sims + 1):
         done = False
         action_reward = 0.0
@@ -162,8 +164,10 @@ def learn_MC(env, n_sims, gamma = 1, epsilon = 0.05,
                                                       dtype = int))
         while not done:
             #Here you cans switch between decaying exploration and constant exploration
+
             explore = random.random() < epsilon 
             #explore = random.random() < (epsilon / (1 + state_action_count[state].sum()))
+            
             if state not in Q or explore:
                 # Take a random action
                 action = env.action_space.sample()
