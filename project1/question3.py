@@ -380,7 +380,7 @@ model_2 = CNN2(in_channels, out_channels).to(device)
 print(model_2)
 
 # %%
-learning_rate = 0.01
+learning_rate = 0.001
 best_val_loss = float("inf")
 epochs_no_imp = 0
 wait = 5
