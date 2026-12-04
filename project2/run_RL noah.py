@@ -6,7 +6,7 @@
 import blackjack_extended as bjk #The extended Black-Jack environment
 import blackjack_base as bjk_base #The standard sum-based Black-Jack environment
 from math import inf
-import RL as rl
+import RL_noah as rl
 import sys
 import os
 
