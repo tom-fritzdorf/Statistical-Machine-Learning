@@ -11,6 +11,7 @@ import random
 def learn_Q(env, n_sims, gamma = 1, omega = 0.77, epsilon = 0.05,
             init_val = 0.0, Q_init = None, episode_file = None,
             warmup=10000):
+    
     """
     gamma: discount factor
     omega: polynomial learning rate parameter (Even-Dar & Mansour, 2003)
@@ -59,6 +60,8 @@ def learn_Q(env, n_sims, gamma = 1, omega = 0.77, epsilon = 0.05,
     #######################################################################
             # YOUR CODE HERE
             # Compute the learning rate and update the Q-function 
+
+
 
 
 
@@ -167,7 +170,7 @@ def learn_MC(env, n_sims, gamma = 1, epsilon = 0.05,
 
             explore = random.random() < epsilon 
             #explore = random.random() < (epsilon / (1 + state_action_count[state].sum()))
-            
+
             if state not in Q or explore:
                 # Take a random action
                 action = env.action_space.sample()
@@ -178,14 +181,28 @@ def learn_MC(env, n_sims, gamma = 1, epsilon = 0.05,
             # Update the state-action count
             state_action_count[state][action] += 1
             episode_state_action_count[state][action] += 1
+
             
             # Draw the next state and reward of previous action
             state2, action_reward, done, info = env.step(action)
+
             state = state2
             episode_reward += action_reward
 
         # Game (episode) is over
         # YOUR CODE HERE
+        avg_reward = avg_reward + 1/episode * (episode_reward - avg_reward)
+
+        for state in episode_state_action_count:
+            for action in range(env.action_space.n):
+
+                if episode_state_action_count[state][action] > 0:
+
+                    Q[state][action] = Q[state][action] + episode_state_action_count[state][action] / state_action_count[state][action] * (episode_reward - Q[state][action])
+
+                else:
+                    pass
+        
         # Update avg_reward.
         # Update Q for each state-action pair visited in this episode.
 
