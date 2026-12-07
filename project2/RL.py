@@ -83,7 +83,7 @@ def learn_Q(env, n_sims, gamma = 1, omega = 0.77, epsilon = 0.05,
         avg_reward += (episode_reward - avg_reward) / episode
 
         if episode % max(1, n_sims // 100) == 0:
-            print(f"Average reward after {episode} episodes: {avg_reward}")
+            #print(f"Average reward after {episode} episodes: {avg_reward}")
             if f:
                 f.write(f"{episode},{avg_reward}\n")
     return Q, avg_reward, state_action_count
@@ -216,7 +216,7 @@ def learn_MC(env, n_sims, gamma = 1, epsilon = 0.05,
         # Update Q for each state-action pair visited in this episode.
 
         if episode % max(1, n_sims // 100) == 0:
-            print(f"Average reward after {episode} episodes: {avg_reward}")
+            #print(f"Average reward after {episode} episodes: {avg_reward}")
             if f:
                 f.write(f"{episode},{avg_reward}\n")
 

@@ -9,12 +9,47 @@ from math import inf
 import RL as rl
 import sys
 import os
-
+import random
+import numpy as np
 import plotting as pl
 import time
 import matplotlib
 
 matplotlib.style.use('ggplot')
+
+def evaluate_policy(Q, env, n_episodes=50_000):
+    rewards = np.empty(n_episodes)
+    unseen_states = 0
+    decisions = 0
+
+    for episode in range(n_episodes):
+        state = env.reset()
+        done = False
+        total_reward = 0.0
+
+        while not done:
+            decisions += 1
+            action_values = Q.get(state)
+
+            if action_values is None:
+                # The policy has not learned this state.
+                action = env.action_space.sample()
+                unseen_states += 1
+            else:
+                action = int(np.argmax(action_values))
+
+            state, reward, done, _ = env.step(action)
+            total_reward += reward
+
+        rewards[episode] = total_reward
+
+    return {
+        "mean_reward": float(rewards.mean()),
+        "standard_error": float(
+            rewards.std(ddof=1) / np.sqrt(n_episodes)
+        ),
+        "unseen_fraction": unseen_states / decisions,
+    }
 
 if __name__ == "__main__":
     directory = "{}/data".format(sys.path[0])
@@ -23,7 +58,7 @@ if __name__ == "__main__":
     path_fun = lambda x: "{}/{}_{}.txt".format(directory,x, decks)
     # init constants
     omega = 0.77        # power decay of the learning rate
-    n_sims = 10 ** 3    # Number of episodes generated
+    n_sims = 10 ** 5    # Number of episodes generated
     epsilon = 0.05      # Probability in epsilon-soft strategy
     init_val = 0.0
     warmup = n_sims//10
@@ -36,6 +71,7 @@ if __name__ == "__main__":
         print("----- deck number equal to {} -----".format(decks))
         # set seed
         seed = 31233
+
         # init envs.
         env = bjk.BlackjackEnvExtend(decks=decks, seed=seed)
         sum_env = bjk_base.BlackjackEnvBase(decks=decks, seed=seed)
@@ -46,18 +82,18 @@ if __name__ == "__main__":
         Q_MC, MC_avg_reward, state_action_count = rl.learn_MC(
             env, n_sims, gamma = 1, epsilon = epsilon, init_val = init_val,
             episode_file=path_fun("hand_MC_state"), warmup=warmup)
-        print("Number of explored states: " + str(len(Q_MC)))
-        print("Cumulative avg. reward = " + str(MC_avg_reward))
+        #print("Number of explored states: " + str(len(Q_MC)))
+        #print("Cumulative avg. reward = " + str(MC_avg_reward))
         time_to_completion_MC = time.time() - start_time_MC
 
-        print("----- Starting Q-learning on expanded state space -----")
+        #print("----- Starting Q-learning on expanded state space -----")
         # Q-learning with expanded state representation
         start_time_expanded = time.time()
         Q, avg_reward, state_action_count = rl.learn_Q(
             env, n_sims, gamma = 1, omega = omega, epsilon = epsilon, init_val = init_val,
             episode_file=path_fun("hand_state"), warmup=warmup)
-        print("Number of explored states: " + str(len(Q)))
-        print("Cumulative avg. reward = " + str(avg_reward))
+        #print("Number of explored states: " + str(len(Q)))
+        #print("Cumulative avg. reward = " + str(avg_reward))
         time_to_completion_expanded = time.time() - start_time_expanded
         
         print("----- Starting Q-learning for sum-based state space -----")
@@ -67,13 +103,56 @@ if __name__ == "__main__":
             sum_env, n_sims, omega = omega, epsilon = epsilon, init_val = init_val,
             episode_file=path_fun("sum_state"), warmup=warmup)
         time_to_completion_sum = time.time() - start_time_sum
-        print("Number of explored states (sum states): " + str(len(sumQ)))
-        print("Cumulative avg. reward = " + str(sum_avg_reward))
+        #print("Number of explored states (sum states): " + str(len(sumQ)))
+        #print("Cumulative avg. reward = " + str(sum_avg_reward))
 
         print("Training time: \n " +
               "Expanded state space MC: {} \n Expanded state space: {} \n Sum state space: {}".format(
                  time_to_completion_MC, time_to_completion_expanded, time_to_completion_sum))
 
+        cases = [
+            (
+                "MC, S1",
+                Q_MC,
+                bjk.BlackjackEnvExtend,
+                time_to_completion_MC,
+            ),
+            (
+                "Q-learning, S1",
+                Q,
+                bjk.BlackjackEnvExtend,
+                time_to_completion_expanded,
+            ),
+            (
+                "Q-learning, S2",
+                sumQ,
+                bjk_base.BlackjackEnvBase,
+                time_to_completion_sum,
+            ),
+        ]
+
+        print(f"\nPolicy evaluation: {decks} decks")
+        print(
+            f"{'Algorithm':<18}"
+            f"{'Mean reward':>14}"
+            f"{'95% CI ±':>12}"
+            f"{'Unseen %':>12}"
+            f"{'Train time':>14}"
+        )
+
+        for name, learned_Q, Env, training_time in cases:
+            test_env = Env(decks=decks, seed=seed + 100_000)
+            test_env.action_space.seed(seed + 100_001)
+
+            result = evaluate_policy(learned_Q, test_env, n_sims)
+
+            print(
+                f"{name:<18}"
+                f"{result['mean_reward']:>14.4f}"
+                f"{1.96 * result['standard_error']:>12.4f}"
+                f"{100 * result['unseen_fraction']:>12.2f}"
+                f"{training_time:>12.2f}s"
+            )
 
         # Convert Q (extended state) to sum state representation and make 3D plots
         # Extended state MC-learning
@@ -102,7 +181,7 @@ if __name__ == "__main__":
                                directory = plot_dir,
                                file_name = "3D_sum_" + str(decks) + "_decks.png")
         # create line plots
-        env_types = ["hand_MC", "hand", "sum"]
+        env_types = ["hand_MC", "hand", "sum"] 
         fig, lgd = pl.plot_avg_reward_episode(directory, env_types, [str(decks)])
         fig.savefig("{}/avgReturnEp_ndeck{}.png".format(plot_dir, decks),
                                 bbox_extra_artists=(lgd,), bbox_inches='tight')
