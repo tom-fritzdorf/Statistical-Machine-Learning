@@ -60,9 +60,18 @@ def learn_Q(env, n_sims, gamma = 1, omega = 0.77, epsilon = 0.05,
     #######################################################################
             # YOUR CODE HERE
             # Compute the learning rate and update the Q-function 
+            #Learning rate
+            alpha = 1/(state_action_count[state][action]**omega)
 
+            #if the next state doesnt not exist we need to use the current states reward
+            if done:
+                target = action_reward
+            else:
+                target = action_reward + gamma * np.max(Q[state2])
 
-
+            td_error = target - Q[state][action]
+                
+            Q[state][action] = Q[state][action] + alpha * td_error
 
 
     #######################################################################

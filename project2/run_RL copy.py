@@ -13,7 +13,7 @@ matplotlib.style.use("ggplot")
 
 if __name__ == "__main__":
 
-    test = 1  # 1 = MC, 2 = Expanded Q-learning, 3 = Sum Q-learning
+    test = 3  # 1 = MC, 2 = Expanded Q-learning, 3 = Sum Q-learning
 
     directory = "{}/data".format(sys.path[0])
     plot_dir = "{}/figures/".format(sys.path[0])
