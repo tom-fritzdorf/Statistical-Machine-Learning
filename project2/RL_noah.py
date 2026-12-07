@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # import blackjack as bjk
+
 import numpy as np
 # import pandas as pd
 from collections import defaultdict
@@ -28,6 +29,7 @@ def learn_Q(env, n_sims, gamma = 1, omega = 0.77, epsilon = 0.05,
 
     state_action_count = defaultdict(lambda: np.zeros(env.action_space.n,
                                                       dtype = int))
+    
     avg_reward = 0.0
     # if we want to save the episode reward to a file,
     if episode_file:
@@ -61,7 +63,18 @@ def learn_Q(env, n_sims, gamma = 1, omega = 0.77, epsilon = 0.05,
             # Compute the learning rate and update the Q-function 
 
 
+            # Compute the learning rate
+            N = state_action_count[state][action]
+            alpha = 1 / (N ** omega)
 
+            # Find the best Q-value in the next state
+            if done:
+                max_Q_next = 0
+            else:
+                max_Q_next = np.max(Q[state2])
+
+            # Update the Q-value
+            Q[state][action] += alpha * (action_reward + gamma * max_Q_next - Q[state][action])
     #######################################################################
             # Update state and episode reward
             state = state2
@@ -185,7 +198,21 @@ def learn_MC(env, n_sims, gamma = 1, epsilon = 0.05,
             episode_reward += action_reward
 
         # Game (episode) is over
-        # YOUR CODE HERE
+        
+        ##### MIN KOD ##########
+        avg_reward += (episode_reward - avg_reward) / episode
+
+        
+        for state, counts in episode_state_action_count.items():
+            for action in range(env.action_space.n):
+                if counts[action] > 0:
+
+                    N = state_action_count[state][action]
+                    Q[state][action] += (episode_reward - Q[state][action]) / N
+
+        ##### MIN KOD SLUT ############
+
+
         # Update avg_reward.
         # Update Q for each state-action pair visited in this episode.
 
