@@ -103,6 +103,29 @@ if __name__ == "__main__":
             sum_env, n_sims, omega = omega, epsilon = epsilon, init_val = init_val,
             episode_file=path_fun("sum_state"), warmup=warmup)
         time_to_completion_sum = time.time() - start_time_sum
+
+
+        # Part (d): Learned blackjack strategy for 6 decks
+        if decks == 6:
+
+            for usable_ace in [False, True]:
+                print(f"\nUsable ace: {usable_ace}")
+                print("Player | A  2  3  4  5  6  7  8  9 10")
+
+                for player_sum in range(12, 22):
+                    actions = []
+
+                    for dealer_card in range(1, 11):
+                        state = (player_sum, dealer_card, usable_ace)
+
+                        if state in sumQ:
+                            action = np.argmax(sumQ[state])
+                            actions.append("H" if action == 1 else "S")
+                        else:
+                            actions.append("?")
+
+                    print(f"{player_sum:>6} | " + "  ".join(actions))
+
         #print("Number of explored states (sum states): " + str(len(sumQ)))
         #print("Cumulative avg. reward = " + str(sum_avg_reward))
 
