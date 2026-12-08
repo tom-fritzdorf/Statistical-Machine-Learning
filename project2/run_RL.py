@@ -57,7 +57,7 @@ if __name__ == "__main__":
         os.makedirs(directory)
     path_fun = lambda x: "{}/{}_{}.txt".format(directory,x, decks)
     # init constants
-    omega = 0.77        # power decay of the learning rate
+    omega = 0.4        # power decay of the learning rate
     n_sims = 10 ** 5    # Number of episodes generated
     epsilon = 0.05      # Probability in epsilon-soft strategy
     init_val = 0.0
