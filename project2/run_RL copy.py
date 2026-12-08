@@ -14,6 +14,7 @@ import numpy as np
 import plotting as pl
 import time
 import matplotlib
+import matplotlib.pyplot as plt
 import pandas as pd
 from pathlib import Path
 
@@ -74,6 +75,10 @@ if __name__ == "__main__":
     ("S2", bjk_base.BlackjackEnvBase),
     ]   
     omgea_lst = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+    # Best model for part (d)
+    best_reward = -np.inf
+    best_omega = None
+    best_Q = None
 
     for decks in [1, 2, 6, 8, inf]:
         for state_space, Env in cases:
@@ -115,3 +120,91 @@ if __name__ == "__main__":
                     f"± {1.96 * result['standard_error']:.4f} | "
                     f"Training time: {training_time:.2f}s"
                 )
+                                # Save best Q-learning policy for S2, 6 decks
+                if decks == 6 and state_space == "S2":
+                    if result["mean_reward"] > best_reward:
+                        best_reward = result["mean_reward"]
+                        best_omega = omega
+                        best_Q = {
+                            state: q.copy()
+                            for state, q in learned_Q.items()
+                        }
+
+    # Part (d): Plot the best learned blackjack strategy
+
+    print(f"\nBest omega: {best_omega}")
+    print(f"Best evaluation reward: {best_reward:.4f}")
+
+
+    # Print the same strategy used in the plots
+    for usable_ace in [False, True]:
+        print(f"\nUsable ace: {usable_ace}")
+        print("Player | A  2  3  4  5  6  7  8  9 10")
+
+        for player_sum in range(12, 22):
+            actions = []
+
+            for dealer_card in range(1, 11):
+                state = (player_sum, dealer_card, usable_ace)
+
+                if state in best_Q:
+                    action = np.argmax(best_Q[state])
+                    actions.append("H" if action == 1 else "S")
+                else:
+                    actions.append("?")
+
+            print(f"{player_sum:>6} | " + "  ".join(actions))
+
+
+    os.makedirs(plot_dir, exist_ok=True)
+
+    for usable_ace in [False, True]:
+
+        # 0 = Stay, 1 = Hit
+        strategy = np.full((10, 10), np.nan)
+
+        for i, player_sum in enumerate(range(12, 22)):
+            for j, dealer_card in enumerate(range(1, 11)):
+                state = (player_sum, dealer_card, usable_ace)
+
+                if state in best_Q:
+                    strategy[i, j] = np.argmax(best_Q[state])
+
+        fig, ax = plt.subplots(figsize=(11, 7))
+
+        from matplotlib.colors import ListedColormap
+        cmap = ListedColormap(["lightcoral", "lightgreen"])
+        cmap.set_bad("lightgray")
+
+        ax.imshow(strategy, cmap=cmap, vmin=0, vmax=1)
+
+        ax.set_xticks(range(10))
+        ax.set_xticklabels(["A", "2", "3", "4", "5",
+                            "6", "7", "8", "9", "10"])
+
+        ax.set_yticks(range(10))
+        ax.set_yticklabels(range(12, 22))
+
+        ax.set_xlabel("Dealer showing")
+        ax.set_ylabel("Player sum")
+
+        title = "With usable ace" if usable_ace else "Without usable ace"
+        ax.set_title(f"Learned strategy - {title}\n"
+                    f"6 decks, omega = {best_omega}")
+
+        # Write H/S in each cell
+        for i in range(10):
+            for j in range(10):
+                if np.isnan(strategy[i, j]):
+                    label = "?"
+                else:
+                    label = "H" if strategy[i, j] == 1 else "S"
+
+                ax.text(j, i, label, ha="center",
+                        va="center", fontsize=11)
+
+        fig.tight_layout()
+
+        filename = "strategy_ace.png" if usable_ace else "strategy_no_ace.png"
+        fig.savefig(os.path.join(plot_dir, filename), dpi=300)
+        plt.close(fig)
