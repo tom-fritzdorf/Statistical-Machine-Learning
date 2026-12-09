@@ -8,7 +8,7 @@ directory = Path(__file__).resolve().parent / "data"
 plot_dir = Path(__file__).resolve().parent / "figures"
 plot_dir.mkdir(parents=True, exist_ok=True)
 
-omega_values = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+omega_values = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 cmap = plt.get_cmap("tab20")
 

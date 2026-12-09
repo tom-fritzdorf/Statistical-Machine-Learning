@@ -43,7 +43,8 @@ def learn_Q(env, n_sims, gamma = 1, omega = 0.77, epsilon = 0.05,
         state = env.reset()
         while not done:
             #Here you cans switch between decaying exploration and constant exploration
-            explore = random.random() < epsilon 
+            eps = epsilon(episode) if callable(epsilon) else epsilon
+            explore = random.random() < eps
             #explore = random.random() < (epsilon / (1 + state_action_count[state].sum()))
             if state not in Q or explore:
                 # Take a random action
@@ -177,8 +178,8 @@ def learn_MC(env, n_sims, gamma = 1, epsilon = 0.05,
         while not done:
             #Here you cans switch between decaying exploration and constant exploration
 
-            explore = random.random() < epsilon 
-            #explore = random.random() < (epsilon / (1 + state_action_count[state].sum()))
+            eps = epsilon(episode) if callable(epsilon) else epsilon
+            explore = random.random() < eps
 
             if state not in Q or explore:
                 # Take a random action
