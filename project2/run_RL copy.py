@@ -14,9 +14,9 @@ import numpy as np
 import plotting as pl
 import time
 import matplotlib
-import matplotlib.pyplot as plt
 import pandas as pd
 from pathlib import Path
+import csv
 
 
 matplotlib.style.use('ggplot')
@@ -56,155 +56,125 @@ def evaluate_policy(Q, env, n_episodes=50_000):
 
 
 if __name__ == "__main__":
-    directory = "{}/data".format(sys.path[0])
-    if not os.path.exists(directory):
-        os.makedirs(directory)
-    path_fun = lambda x: "{}/{}_{}.txt".format(directory,x, decks)
-    # init constants
-    omega = 0.77        # power decay of the learning rate
-    n_sims = 10 ** 5    # Number of episodes generated
-    epsilon = 0.05      # Probability in epsilon-soft strategy
-    init_val = 0.0
-    warmup = n_sims//10
-    # Directory to save plots in
-    plot_dir = "{}/figures/".format(sys.path[0])
+    directory = os.path.join(sys.path[0], "data")
+    os.makedirs(directory, exist_ok=True)
+
+    n_sims = 100000
+    n_eval = 50000
+
     seed = 31233
 
+    best_omega = {
+        "S1": {1: 0.8, 2: 0.9, 6: 0.5, 8: 0.7, inf: 0.7},
+        "S2": {1: 0.9, 2: 0.9, 6: 0.4, 8: 0.7, inf: 0.6},
+    }
+
+    exploration_schedules = {
+        "constant": 0.05,
+        "slow_decay": lambda episode: (
+            0.05 / ((episode) / 10_000) ** 0.5
+        ),
+        "fast_decay": lambda episode: (
+            0.05 / ((episode) / 1_000) ** 0.5
+        ),
+    }
+
     cases = [
-    ("S1", bjk.BlackjackEnvExtend),
-    ("S2", bjk_base.BlackjackEnvBase),
-    ]   
-    omgea_lst = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
-    # Best model for part (d)
-    best_reward = -np.inf
-    best_omega = None
-    best_Q = None
+        ("S1", bjk.BlackjackEnvExtend),
+        ("S2", bjk_base.BlackjackEnvBase),
+    ]
 
-    for decks in [1, 2, 6, 8, inf]:
-        for state_space, Env in cases:
-            for omega in omgea_lst:
-                random.seed(seed)
+    results_path = os.path.join(
+        directory, "exploration_results.csv"
+    )
 
-                env = Env(decks=decks, seed=seed)
-                env.action_space.seed(seed)
+    write_header = (
+        not os.path.exists(results_path)
+        or os.path.getsize(results_path) == 0
+    )
 
-                filename = (
-                    f"Q_{state_space}_decks{decks}"
-                    f"_omega{omega}.csv"
-                )
+    with open(results_path, "a", newline="") as file:
+        writer = csv.writer(file)
 
-                start = time.perf_counter()
+        if write_header:
+            writer.writerow([
+                "decks", "state_space", "omega",
+                "exploration", "seed",
+                "training_episodes", "evaluation_episodes",
+                "training_reward", "mean_reward",
+                "standard_error", "unseen_fraction",
+                "training_seconds",
+            ])
 
-                learned_Q, training_reward, counts = rl.learn_Q(
-                    env,
-                    n_sims,
-                    gamma=1,
-                    omega=omega,
-                    epsilon=0.05,
-                    episode_file=os.path.join(directory, filename),
-                )
+        for decks in [1, 2, 6, 8, inf]:
+            for state_space, Env in cases:
+                omega = best_omega[state_space][decks]
 
-                training_time = time.perf_counter() - start
+                for schedule_name, epsilon in (
+                    exploration_schedules.items()
+                ):
 
-                # Fixed evaluation seed, separate from training.
-                test_env = Env(decks=decks, seed=seed + 100_000)
-                test_env.action_space.seed(seed + 100_001)
+                    random.seed(seed)
 
-                result = evaluate_policy(
-                    learned_Q, test_env, n_episodes=50_000
-                )
+                    env = Env(decks=decks, seed=seed)
+                    env.action_space.seed(seed)
 
-                print(
-                    f"Decks: {decks}, {state_space}, omega: {omega} | "
-                    f"Reward: {result['mean_reward']:.4f} "
-                    f"± {1.96 * result['standard_error']:.4f} | "
-                    f"Training time: {training_time:.2f}s"
-                )
-                                # Save best Q-learning policy for S2, 6 decks
-                if decks == 6 and state_space == "S2":
-                    if result["mean_reward"] > best_reward:
-                        best_reward = result["mean_reward"]
-                        best_omega = omega
-                        best_Q = {
-                            state: q.copy()
-                            for state, q in learned_Q.items()
-                        }
+                    filename = (
+                        f"epsilon_{state_space}_decks{decks}"
+                        f"_omega{omega}_{schedule_name}"
+                        f"_seed{seed}.csv"
+                    )
 
-    # Part (d): Plot the best learned blackjack strategy
+                    start = time.perf_counter()
 
-    print(f"\nBest omega: {best_omega}")
-    print(f"Best evaluation reward: {best_reward:.4f}")
+                    learned_Q, training_reward, counts = (
+                        rl.learn_Q(
+                            env,
+                            n_sims,
+                            gamma=1,
+                            omega=omega,
+                            epsilon=epsilon,
+                            episode_file=os.path.join(
+                                directory, filename
+                            ),
+                        )
+                    )
 
+                    training_time = (
+                        time.perf_counter() - start
+                    )
 
-    # Print the same strategy used in the plots
-    for usable_ace in [False, True]:
-        print(f"\nUsable ace: {usable_ace}")
-        print("Player | A  2  3  4  5  6  7  8  9 10")
+                    # Separate from training and the earlier
+                    # learning-rate evaluation seeds.
+                    test_env = Env(
+                        decks=decks,
+                        seed=seed + 10,
+                    )
+                    test_env.action_space.seed(
+                        seed + 11
+                    )
 
-        for player_sum in range(12, 22):
-            actions = []
+                    result = evaluate_policy(
+                        learned_Q,
+                        test_env,
+                        n_episodes=n_eval,
+                    )
 
-            for dealer_card in range(1, 11):
-                state = (player_sum, dealer_card, usable_ace)
+                    writer.writerow([
+                        decks, state_space, omega,
+                        schedule_name, seed,
+                        n_sims, n_eval,
+                        training_reward,
+                        result["mean_reward"],
+                        result["standard_error"],
+                        result["unseen_fraction"],
+                        training_time,
+                    ])
+                    file.flush()
 
-                if state in best_Q:
-                    action = np.argmax(best_Q[state])
-                    actions.append("H" if action == 1 else "S")
-                else:
-                    actions.append("?")
-
-            print(f"{player_sum:>6} | " + "  ".join(actions))
-
-
-    os.makedirs(plot_dir, exist_ok=True)
-
-    for usable_ace in [False, True]:
-
-        # 0 = Stay, 1 = Hit
-        strategy = np.full((10, 10), np.nan)
-
-        for i, player_sum in enumerate(range(12, 22)):
-            for j, dealer_card in enumerate(range(1, 11)):
-                state = (player_sum, dealer_card, usable_ace)
-
-                if state in best_Q:
-                    strategy[i, j] = np.argmax(best_Q[state])
-
-        fig, ax = plt.subplots(figsize=(11, 7))
-
-        from matplotlib.colors import ListedColormap
-        cmap = ListedColormap(["lightcoral", "lightgreen"])
-        cmap.set_bad("lightgray")
-
-        ax.imshow(strategy, cmap=cmap, vmin=0, vmax=1)
-
-        ax.set_xticks(range(10))
-        ax.set_xticklabels(["A", "2", "3", "4", "5",
-                            "6", "7", "8", "9", "10"])
-
-        ax.set_yticks(range(10))
-        ax.set_yticklabels(range(12, 22))
-
-        ax.set_xlabel("Dealer showing")
-        ax.set_ylabel("Player sum")
-
-        title = "With usable ace" if usable_ace else "Without usable ace"
-        ax.set_title(f"Learned strategy - {title}\n"
-                    f"6 decks, omega = {best_omega}")
-
-        # Write H/S in each cell
-        for i in range(10):
-            for j in range(10):
-                if np.isnan(strategy[i, j]):
-                    label = "?"
-                else:
-                    label = "H" if strategy[i, j] == 1 else "S"
-
-                ax.text(j, i, label, ha="center",
-                        va="center", fontsize=11)
-
-        fig.tight_layout()
-
-        filename = "strategy_ace.png" if usable_ace else "strategy_no_ace.png"
-        fig.savefig(os.path.join(plot_dir, filename), dpi=300)
-        plt.close(fig)
+                    print(
+                        f"Decks={decks}, {state_space}, "
+                        f"omega={omega}, {schedule_name}, "
+                        f"seed={seed}: "
+                        f"reward={result['mean_reward']:.4f}"
+                    )
